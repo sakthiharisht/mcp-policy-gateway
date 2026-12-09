@@ -22,3 +22,5 @@ make eval    # adversarial trajectory suite; must stay at 100% / 0 leaks
   (see `examples/crm_mcp_server/data.py`).
 
 Report vulnerabilities privately; see [SECURITY.md](SECURITY.md).
+
+Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
