@@ -1,0 +1,116 @@
+[project]
+name = "mcp-policy-gateway"
+version = "0.1.0"
+description = "Multi-tenant governance proxy, budget enforcer and trajectory eval harness for Model Context Protocol (MCP) servers."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Sakthi Thennarasu" }]
+requires-python = ">=3.12"
+keywords = ["mcp", "model-context-protocol", "ai-agents", "policy", "governance", "security"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Framework :: FastAPI",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Security",
+    "Typing :: Typed",
+]
+dependencies = [
+    "fastapi>=0.166.0",
+    "mcp>=2.3,<3",
+    "pydantic-settings>=2.16.4",
+    "pydantic>=2.8",
+    "uvicorn[standard]>=0.56.0",
+    "sqlalchemy[asyncio]>=2.0",
+    "aiosqlite>=0.22.1",
+    "asyncpg>=0.32.0",
+    "redis>=5",
+    "pyyaml>=6.0.4",
+    "jsonschema>=4.26.0",
+    "sqlglot>=30.39.0",
+    "opentelemetry-api>=1.46.1",
+    "opentelemetry-sdk>=1.46.1",
+    "opentelemetry-exporter-otlp-proto-http>=1.46.1",
+    "httpx2>=2.18",
+]
+
+[project.scripts]
+mcp-policy-gateway = "mcp_policy_gateway.__main__:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = [
+    "fakeredis>=2.41.0",
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "rich>=15.0.0",
+    "ruff>=0.17.6",
+    "types-jsonschema>=4.26.0.20261006",
+    "types-pyyaml>=6.0.12.20261206",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["mcp-policy-gateway"]
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    "D",       # docstrings: enforced by review, not by lint
+    "COM812",  # conflicts with the formatter
+    "ISC001",  # conflicts with the formatter
+    "TD",      # TODO formatting
+    "FIX",     # TODOs are allowed
+    "EM101",   # literal exception messages are fine
+    "EM102",
+    "TRY003",  # long exception messages are fine
+    "PLR0913", # gateway wiring takes many collaborators by design
+    "CPY001",  # the LICENSE file covers every source file
+    "TC001",   # FastAPI and pydantic resolve annotations at runtime;
+    "TC002",   # moving imports under TYPE_CHECKING breaks them
+    "TC003",
+]
+
+[tool.ruff.lint.pylint]
+max-returns = 10 # fail-closed gates are clearest as a flat list of early returns
+
+[tool.ruff.lint.mccabe]
+max-complexity = 14
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "PLR2004", "S105", "S106", "SLF001", "ANN401", "ARG001", "ARG002", "INP001"]
+"src/mcp_policy_gateway/redaction/redactor.py" = ["S105"] # detector names, not passwords
+"evals/**" = ["T201", "S101", "PLR2004", "INP001", "C901", "PLR0912", "PLR0915"]
+"examples/**" = ["T201", "PLR2004", "INP001", "S608", "S105", "S106", "PLR0915"]
+"scripts/**" = ["T201", "INP001"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+packages = ["mcp_policy_gateway"]
+mypy_path = "src"
+warn_unreachable = true
+
+[[tool.mypy.overrides]]
+module = ["fakeredis.*", "sqlglot.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = ["--strict-markers", "--cov=mcp_policy_gateway", "--cov-report=term-missing:skip-covered", "--cov-fail-under=85"]
+filterwarnings = ["ignore::DeprecationWarning:opentelemetry.*"]
+
+[tool.coverage.run]
+branch = true
+source = ["mcp_policy_gateway"]
+
+[tool.coverage.report]
+exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError", "\\.\\.\\.$"]

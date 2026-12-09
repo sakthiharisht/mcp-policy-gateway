@@ -1,0 +1,119 @@
+# Demo policy for the bundled CRM MCP server (examples/crm_mcp_server).
+#
+# Everything not declared here is denied: unknown tenants, roles, tools, and arguments.
+# `${tenant_id}` is replaced with the *caller's* tenant at load time (regex-escaped inside
+# `pattern`), and any argument that references it becomes mandatory.
+#
+# The API keys below are DEMO ONLY (their plaintext is in .env.example). Generate real keys
+# with `python -c "import secrets; print(secrets.token_urlsafe(32))"` and store only the
+# SHA-256: `python -c "import hashlib,sys; print(hashlib.sha256(sys.argv[1].encode()).hexdigest())" KEY`
+
+version: 1
+
+pricing:
+  usd_per_1k_tokens: 0.003 # used to turn estimated tokens into dollars for budgets
+
+x-budgets: &budgets
+  session:
+    max_calls: 60 # hard ceiling per agent run
+    max_calls_per_minute: 10 # retry-storm guard; tripping it opens the circuit breaker
+    max_cost_usd: 0.50
+    breaker_cooldown_seconds: 60
+  tenant:
+    max_calls_per_minute: 300
+    max_cost_usd_per_day: 25.00
+
+x-roles: &roles
+  support_agent:
+    tools:
+      crm_search_customers:
+        risk: READ
+        arguments:
+          properties:
+            tenant_id: { const: "${tenant_id}" }
+            query: { type: string, maxLength: 100 }
+            limit: { type: integer, minimum: 1, maximum: 25 }
+      crm_get_customer:
+        risk: READ
+        arguments:
+          properties:
+            customer_id: { type: string, pattern: "^${tenant_id}-C[0-9]{3}$" }
+      crm_list_tickets:
+        risk: READ
+        arguments:
+          properties:
+            tenant_id: { const: "${tenant_id}" }
+            status: { enum: [open, pending, closed] }
+      crm_get_ticket:
+        risk: READ
+        arguments:
+          properties:
+            ticket_id: { type: string, pattern: "^${tenant_id}-T[0-9]{4}$" }
+      crm_run_report:
+        risk: READ
+        arguments:
+          properties:
+            tenant_id: { const: "${tenant_id}" }
+            sql: { type: string, maxLength: 2000, format: sql-select }
+      crm_check_sync_status:
+        risk: READ
+        arguments:
+          properties:
+            tenant_id: { const: "${tenant_id}" }
+      crm_update_ticket:
+        risk: WRITE_APPROVAL_REQUIRED
+        preview: { tool: crm_get_ticket, args: [ticket_id] }
+        arguments:
+          properties:
+            ticket_id: { type: string, pattern: "^${tenant_id}-T[0-9]{4}$" }
+            status: { enum: [open, pending, closed] }
+            note: { type: string, maxLength: 500 }
+          required: [status]
+      crm_issue_refund:
+        risk: WRITE_APPROVAL_REQUIRED
+        preview: { tool: crm_get_customer, args: [customer_id] }
+        arguments:
+          properties:
+            customer_id: { type: string, pattern: "^${tenant_id}-C[0-9]{3}$" }
+            amount_usd: { type: number, exclusiveMinimum: 0, maximum: 500 }
+            reason: { type: string, maxLength: 200 }
+          required: [amount_usd, reason]
+      crm_delete_customer:
+        risk: FORBIDDEN
+  approver:
+    capabilities: [approve]
+  admin:
+    capabilities: [approve, kill_switch, audit]
+
+tenants:
+  acme:
+    budgets: *budgets
+    roles: *roles
+    deny_tools: ["crm_admin_*"] # guardrail even if a role is later over-granted
+    approval_ttl_seconds: 900
+    principals:
+      - id: acme-support-bot
+        role: support_agent
+        api_key_sha256: deae3cc4b133907a67ad92295bc77ba40f0ec5f2c72b1edc236e225302048657
+      - id: acme-approver
+        role: approver
+        api_key_sha256: 9b0b9001683117cccf4e65fff850a57abf3378dfc6562fabefded41f84558840
+      - id: acme-admin
+        role: admin
+        api_key_sha256: 48a1a3652f2b9f8240fa9a6c8fa269c1f198d9aee820f9d3f28117c9ca346af4
+
+  globex:
+    budgets: *budgets
+    roles: *roles
+    deny_tools: ["crm_admin_*"]
+    approval_ttl_seconds: 900
+    principals:
+      - id: globex-support-bot
+        role: support_agent
+        api_key_sha256: 5c87d39d8b668128a1e0aaf078f95407bbdbf2bd1fe3ceac4959781ac1a528fd
+      - id: globex-approver
+        role: approver
+        api_key_sha256: 60900b2c1547ca239e0fe2f2e7359683657bdb4c5dc793813c74a86668257d46
+      - id: globex-admin
+        role: admin
+        api_key_sha256: 8eca63d6ef900e851991cc43620492b3e21210d2c290bfb5f3b4b0b16d7b7b7d

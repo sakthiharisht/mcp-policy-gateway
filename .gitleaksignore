@@ -1,0 +1,7 @@
+# SHA-256 digests of the publicly documented demo API keys in policies/demo.yaml (hashes, not secrets).
+policies/demo.yaml:generic-api-key:97
+policies/demo.yaml:generic-api-key:100
+policies/demo.yaml:generic-api-key:103
+policies/demo.yaml:generic-api-key:113
+policies/demo.yaml:generic-api-key:116
+policies/demo.yaml:generic-api-key:119

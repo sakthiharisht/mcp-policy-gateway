@@ -1,0 +1,71 @@
+# Full local stack: `make up` (creates .env with random secrets on first run).
+#   gateway  http://localhost:8080/mcp        (agents connect here)
+#   phoenix  http://localhost:6006            (traces UI; user admin, PHOENIX_ADMIN_PASSWORD)
+# The CRM, Postgres and Redis are reachable only on the internal network: agents must
+# go through the gateway.
+services:
+  gateway:
+    build: .
+    ports: ["127.0.0.1:8080:8080"]
+    environment:
+      GATEWAY_HOST: 0.0.0.0
+      GATEWAY_PORT: "8080"
+      GATEWAY_POLICY_PATH: /app/policies/demo.yaml
+      GATEWAY_UPSTREAMS: '{"crm": "http://crm:8001/mcp"}'
+      GATEWAY_DATABASE_URL: postgresql+asyncpg://gateway:${POSTGRES_PASSWORD:?run make .env}@postgres:5432/gateway
+      GATEWAY_REDIS_URL: redis://:${REDIS_PASSWORD:?run make .env}@redis:6379/0
+      GATEWAY_REDACTION_KEY: ${GATEWAY_REDACTION_KEY:?run make .env}
+      GATEWAY_ALLOWED_HOSTS: '["localhost:*", "127.0.0.1:*", "gateway:*"]'
+      GATEWAY_ALLOW_DEMO_KEYS: "true" # demo policy only; never set this in production
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://phoenix:6006
+      OTEL_EXPORTER_OTLP_HEADERS: Authorization=Bearer%20${PHOENIX_ADMIN_SECRET:?run make .env}
+      OTEL_SERVICE_NAME: mcp-policy-gateway
+      OTEL_RESOURCE_ATTRIBUTES: openinference.project.name=mcp-policy-gateway # Phoenix project
+    depends_on:
+      crm: { condition: service_healthy }
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      phoenix: { condition: service_started }
+
+  crm:
+    build: .
+    command: ["python", "-m", "examples.crm_mcp_server.server", "--host", "0.0.0.0", "--port", "8001"]
+    expose: ["8001"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8001), 2)"]
+      interval: 5s
+      retries: 10
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: gateway
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run make .env}
+      POSTGRES_DB: gateway
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gateway -d gateway"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--requirepass", "${REDIS_PASSWORD:?run make .env}"]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?run make .env}
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+
+  phoenix:
+    image: arizephoenix/phoenix:latest
+    ports: ["127.0.0.1:6006:6006"]
+    environment:
+      PHOENIX_ENABLE_AUTH: "true"
+      PHOENIX_SECRET: ${PHOENIX_SECRET:?run make .env}
+      PHOENIX_ADMIN_SECRET: ${PHOENIX_ADMIN_SECRET:?run make .env} # OTLP bearer token
+      PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD: ${PHOENIX_ADMIN_PASSWORD:?run make .env}
+
+volumes:
+  pgdata:
