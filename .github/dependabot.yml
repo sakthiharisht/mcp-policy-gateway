@@ -24,3 +24,8 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    ignore:
+      # The build and runtime stages must share a Python version (the venv is built for
+      # one), and Dependabot bumps only the runtime image. Upgrade both stages by hand.
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]

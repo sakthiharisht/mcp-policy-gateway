@@ -83,3 +83,5 @@ jobs:
         with:
           persist-credentials: false
       - run: docker build --tag mcp-policy-gateway:ci .
+      # A build can succeed with a venv the runtime stage cannot load; import both entry points.
+      - run: docker run --rm mcp-policy-gateway:ci python -c "import mcp_policy_gateway.server, examples.crm_mcp_server.server"
