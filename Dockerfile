@@ -7,7 +7,7 @@ RUN uv sync --locked --no-dev --no-install-project
 COPY src ./src
 RUN uv sync --locked --no-dev --no-editable
 
-FROM python:3.12-slim-bookworm
+FROM python:3.13-slim-bookworm
 RUN useradd --create-home --uid 10001 gateway
 WORKDIR /app
 COPY --from=build /app/.venv /app/.venv
