@@ -1,0 +1,37 @@
+name: Bug report
+description: Something behaves differently from the docs or the policy you wrote.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If the bug lets a call through that policy should block, or leaks data, **don't file it here**:
+        report it privately via [a security advisory](https://github.com/sakthiharisht/mcp-policy-gateway/security/advisories/new).
+        Remove secrets, API keys and real customer data from everything you paste.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Release tag or commit SHA.
+      placeholder: v0.1.0
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: The smallest policy YAML and tool call (or trajectory) that shows the problem.
+      render: yaml
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Gateway logs or response
+      render: text
